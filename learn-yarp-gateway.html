@@ -350,7 +350,11 @@
     .arch-diagram .arch-arrow { color: #6b7280; }
     .arch-diagram .arch-port { color: #fca5a5; }
     .arch-diagram .arch-label { color: #86efac; }
-  </style>
+  
+    .diagram { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+    .diagram-title { padding: 0.55rem 1rem; background: #edf2f7; border-bottom: 1px solid #e2e8f0; font-size: 0.8rem; color: #4a5568; }
+    .diagram pre.mermaid { padding: 1rem; margin: 0; text-align: center; overflow-x: auto; background: #fff; color: #1a202c; font-family: inherit; }
+</style>
 </head>
 <body>
 
@@ -1183,27 +1187,20 @@ app.<span class="me">Run</span>();</code></pre>
 
       <div>
         <div class="section-label">整體架構圖</div>
-        <pre class="arch-diagram">
-<span class="arch-label">              外部請求（瀏覽器、App、Postman）</span>
-<span class="arch-box">                          │                        </span>
-<span class="arch-box">                          ▼                        </span>
-<span class="arch-box">┌─────────────────────────────────────────────────┐</span>
-<span class="arch-box">│　　　　　　　　　　YarpApiGateway                  │</span>
-<span class="arch-box">│    HTTP  <span class="arch-port">:6004</span>  /  HTTPS  <span class="arch-port">:6064</span>                 │</span>
-<span class="arch-box">│                                                 │</span>
-<span class="arch-box">│  /catalog-service/**  →  catalog-cluster        │</span>
-<span class="arch-box">│  /basket-service/**   →  basket-cluster         │</span>
-<span class="arch-box">│  /ordering-service/** →  ordering-cluster       │</span>
-<span class="arch-box">│  (+ RateLimiter "fixed")                        │</span>
-<span class="arch-box">└──────────┬──────────────┬────────────────┬──────┘</span>
-<span class="arch-box">           │              │                │       </span>
-<span class="arch-box">           ▼              ▼                ▼       </span>
-<span class="arch-box">   ┌──────────────┐ ┌──────────────┐ ┌──────────────┐</span>
-<span class="arch-box">   │ catalog.api  │ │ basket.api   │ │ ordering.api │</span>
-<span class="arch-box">   │  :<span class="arch-port">8080</span>       │ │  :<span class="arch-port">8080</span>       │ │  :<span class="arch-port">8080</span>       │</span>
-<span class="arch-box">   └──────────────┘ └──────────────┘ └──────────────┘</span>
-<span class="arch-label">（Docker 服務名稱，或 localhost:6000/6001/6003 本地開發）</span>
-        </pre>
+        <div class="diagram">
+<div class="diagram-title">整體架構圖</div>
+<pre class="mermaid">
+flowchart TD
+    EXT["外部請求（瀏覽器、App、Postman）"] --> GW
+    subgraph GW["YarpApiGateway — HTTP :6004 / HTTPS :6064"]
+        R["/catalog-service/** → catalog-cluster<br/>/basket-service/** → basket-cluster<br/>/ordering-service/** → ordering-cluster<br/>(+ RateLimiter 'fixed')"]
+    end
+    GW --> CAT["catalog.api :8080"]
+    GW --> BSK["basket.api :8080"]
+    GW --> ORD["ordering.api :8080"]
+</pre>
+</div>
+        <p style="font-size:0.8rem;color:#718096;">（Docker 服務名稱，或 localhost:6000/6001/6003 本地開發）</p>
       </div>
 
       <div>
@@ -1277,5 +1274,9 @@ app.<span class="me">Run</span>();</code></pre>
   </section>
 
 </main>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose' });
+</script>
 </body>
 </html>

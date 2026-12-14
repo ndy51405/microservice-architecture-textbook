@@ -377,7 +377,11 @@
     .badge-new  { background: #c7d2fe; color: #3730a3; }
     .badge-ddd  { background: #e9d8fd; color: #44337a; }
     .badge-ef   { background: #c6f6d5; color: #22543d; }
-  </style>
+  
+    .diagram { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+    .diagram-title { padding: 0.55rem 1rem; background: #edf2f7; border-bottom: 1px solid #e2e8f0; font-size: 0.8rem; color: #4a5568; }
+    .diagram pre.mermaid { padding: 1rem; margin: 0; text-align: center; overflow-x: auto; background: #fff; color: #1a202c; font-family: inherit; }
+</style>
 </head>
 <body>
 
@@ -477,19 +481,22 @@
 
       <div>
         <div class="section-label">依賴方向</div>
-        <div class="code-block">
-          <div class="code-block-title"><span>專案依賴關係</span><span class="lang-tag">text</span></div>
-          <pre><code>Ordering.API
-    └── 依賴 Ordering.Application
-            └── 依賴 Ordering.Domain
-    └── 依賴 Ordering.Infrastructure
-            └── 依賴 Ordering.Application（實作其介面）
-            └── 依賴 Ordering.Domain
-
-<span class="cm">重點：Domain 層不依賴任何其他層
-       Application 層只依賴 Domain，不知道 EF Core 的存在
-       Infrastructure 層實作 Application 定義的介面</span></code></pre>
-        </div>
+        <div class="diagram">
+<div class="diagram-title">專案依賴關係</div>
+<pre class="mermaid">
+flowchart TD
+    API["Ordering.API"] -->|"依賴"| APP["Ordering.Application"]
+    API -->|"依賴"| INF["Ordering.Infrastructure"]
+    APP -->|"依賴"| DOM["Ordering.Domain"]
+    INF -->|"依賴 (實作其介面)"| APP
+    INF -->|"依賴"| DOM
+</pre>
+</div>
+        <ul>
+          <li>Domain 層不依賴任何其他層</li>
+          <li>Application 層只依賴 Domain，不知道 EF Core 的存在</li>
+          <li>Infrastructure 層實作 Application 定義的介面</li>
+        </ul>
       </div>
 
       <div>
@@ -945,28 +952,29 @@ builder.Services.<span class="me">AddApiServices</span>(builder.Configuration); 
 
       <div>
         <div class="section-label">完整的建立訂單執行流程</div>
-        <div class="code-block">
-          <div class="code-block-title"><span>POST /orders 的執行順序</span><span class="lang-tag">text</span></div>
-          <pre><code>POST /orders（HTTP/JSON）
-    ↓ Carter Endpoint → Mapster → CreateOrderCommand
-    ↓ ValidationBehavior（FluentValidation）
-    ↓ LoggingBehavior
-CreateOrderCommandHandler
-    ↓ Order.Create()        ← 建立 Aggregate，內部呼叫 AddDomainEvent(OrderCreatedEvent)
-    ↓ dbContext.Orders.Add(order)
-    ↓ dbContext.SaveChangesAsync()
-        ↓ AuditableEntityInterceptor.SavingChanges()
-          → 填入 CreatedBy, CreatedAt
-        ↓ DispatchDomainEventsInterceptor.SavingChanges()
-          → 收集 OrderCreatedEvent，清除 Aggregate 上的事件
-          → mediator.Publish(OrderCreatedEvent)
-              ↓ OrderCreatedEventHandler.Handle()
-                → 若 FeatureManagement "OrderFullfilment" = true
-                  → 發布 Integration Event 到 RabbitMQ
-        ↓ 實際 SQL INSERT 執行
-    ↓
-HTTP 201 Created（回傳新訂單 ID）</code></pre>
-        </div>
+        <div class="diagram">
+<div class="diagram-title">POST /orders 的執行順序</div>
+<pre class="mermaid">
+flowchart TD
+    A["POST /orders (HTTP/JSON)"] --> B["Carter Endpoint → Mapster<br/>→ CreateOrderCommand"]
+    B --> C["ValidationBehavior (FluentValidation)"]
+    C --> D["LoggingBehavior"]
+    D --> E["CreateOrderCommandHandler"]
+    E --> F["Order.Create()<br/>建立 Aggregate，內部呼叫 AddDomainEvent(OrderCreatedEvent)"]
+    F --> G["dbContext.Orders.Add(order)"]
+    G --> H["dbContext.SaveChangesAsync()"]
+    H --> I["AuditableEntityInterceptor.SavingChanges()<br/>填入 CreatedBy, CreatedAt"]
+    I --> J["DispatchDomainEventsInterceptor.SavingChanges()<br/>收集 OrderCreatedEvent，清除 Aggregate 上的事件"]
+    J --> K["mediator.Publish(OrderCreatedEvent)"]
+    K --> L["OrderCreatedEventHandler.Handle()"]
+    L --> M{"FeatureManagement<br/>OrderFullfilment = true ?"}
+    M -->|"是"| N["發布 Integration Event 到 RabbitMQ"]
+    M -->|"否"| O
+    N --> O["實際 SQL INSERT 執行"]
+    J --> O
+    O --> P["HTTP 201 Created<br/>(回傳新訂單 ID)"]
+</pre>
+</div>
       </div>
 
       <div class="checkpoint">
@@ -1385,32 +1393,33 @@ HTTP 201 Created（回傳新訂單 ID）</code></pre>
 
       <div>
         <div class="section-label">完整跨服務流程</div>
-        <div class="code-block">
-          <div class="code-block-title"><span>POST /basket/checkout → 建立 Order 的完整路徑</span><span class="lang-tag">text</span></div>
-          <pre><code>Basket.API
-    POST /basket/checkout
-    → CheckoutBasketCommandHandler
-        → publishEndpoint.Publish(BasketCheckoutEvent)  → RabbitMQ
-        → repository.DeleteBasket()
-    ← HTTP 200
-
-              ↓（非同步，Basket 不需要等待）
-
-Ordering.API（MassTransit 背景消費）
-    BasketCheckoutEventHandler.Consume()
-        → MapToCreateOrderCommand()
-        → sender.Send(CreateOrderCommand)
-            → ValidationBehavior
-            → CreateOrderCommandHandler
-                → Order.Create()        ← AddDomainEvent(OrderCreatedEvent)
-                → dbContext.SaveChangesAsync()
-                    → AuditableEntityInterceptor（填入稽核欄位）
-                    → DispatchDomainEventsInterceptor
-                        → mediator.Publish(OrderCreatedEvent)
-                            → OrderCreatedEventHandler
-                                → FeatureManagement 檢查（目前 false，不繼續）
-                    → SQL INSERT</code></pre>
-        </div>
+        <div class="diagram">
+<div class="diagram-title">POST /basket/checkout → 建立 Order 的完整路徑</div>
+<pre class="mermaid">
+sequenceDiagram
+    participant C as Client
+    participant B as Basket.API
+    participant MQ as RabbitMQ
+    participant O as Ordering.API (MassTransit Consumer)
+    participant DB as SQL Server
+    C->>B: POST /basket/checkout
+    B->>B: CheckoutBasketCommandHandler
+    B-)MQ: Publish(BasketCheckoutEvent)
+    B->>B: repository.DeleteBasket()
+    B-->>C: HTTP 200
+    Note over B,MQ: 非同步，Basket 不需要等待
+    MQ-)O: BasketCheckoutEventHandler.Consume()
+    O->>O: MapToCreateOrderCommand()
+    O->>O: sender.Send(CreateOrderCommand)
+    O->>O: ValidationBehavior
+    O->>O: CreateOrderCommandHandler → Order.Create()<br/>AddDomainEvent(OrderCreatedEvent)
+    O->>O: SaveChangesAsync()
+    O->>O: AuditableEntityInterceptor（填入稽核欄位）
+    O->>O: DispatchDomainEventsInterceptor<br/>mediator.Publish(OrderCreatedEvent)
+    O->>O: OrderCreatedEventHandler<br/>FeatureManagement 檢查（目前 false，不繼續）
+    O->>DB: SQL INSERT
+</pre>
+</div>
       </div>
 
       <div class="callout callout-warn">
@@ -1565,5 +1574,9 @@ Ordering.API
   </section>
 
 </main>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose' });
+</script>
 </body>
 </html>

@@ -333,7 +333,11 @@
 
     .badge-new { background: #c6f6d5; color: #22543d; }
     .badge-same { background: #e2e8f0; color: #4a5568; }
-  </style>
+  
+    .diagram { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+    .diagram-title { padding: 0.55rem 1rem; background: #edf2f7; border-bottom: 1px solid #e2e8f0; font-size: 0.8rem; color: #4a5568; }
+    .diagram pre.mermaid { padding: 1rem; margin: 0; text-align: center; overflow-x: auto; background: #fff; color: #1a202c; font-family: inherit; }
+</style>
 </head>
 <body>
 
@@ -1107,14 +1111,16 @@ builder.Services.<span class="me">AddMassTransit</span>(config =>
 
       <div>
         <div class="section-label">佇列命名規則</div>
-        <div class="code-block">
-          <div class="code-block-title"><span>SetKebabCaseEndpointNameFormatter 的效果</span><span class="lang-tag">text</span></div>
-          <pre><code>BasketCheckoutEvent → basket-checkout-event（RabbitMQ 佇列名稱）
-
-MassTransit 自動：
-  Basket.API    → Publish  → basket-checkout-event（Exchange）
-  Ordering.API  → Subscribe → basket-checkout-event（Queue）</code></pre>
-        </div>
+        <div class="diagram">
+<div class="diagram-title">SetKebabCaseEndpointNameFormatter 的效果</div>
+<pre class="mermaid">
+flowchart LR
+    E["BasketCheckoutEvent"] -->|"SetKebabCaseEndpointNameFormatter"| Q["basket-checkout-event<br/>(RabbitMQ 佇列名稱)"]
+    B["Basket.API"] -->|"Publish"| X(["Exchange: basket-checkout-event"])
+    X --> Q2(["Queue: basket-checkout-event"])
+    Q2 -->|"Subscribe"| O["Ordering.API"]
+</pre>
+</div>
       </div>
 
       <div>
@@ -1172,27 +1178,23 @@ MassTransit 自動：
 
       <div>
         <div class="section-label">完整的依賴關係圖</div>
-        <div class="code-block">
-          <div class="code-block-title"><span>Basket.API 依賴圖</span><span class="lang-tag">text</span></div>
-          <pre><code>HTTP Request
-    ↓ Carter Endpoint
-ISender (MediatR)
-    ↓ ValidationBehavior（FluentValidation）
-    ↓ LoggingBehavior（效能監控）
-    ↓
-Handler
-    ├── IBasketRepository
-    │       └── CachedBasketRepository（Scrutor Decorator）
-    │               ├── IDistributedCache → Redis
-    │               └── BasketRepository
-    │                       └── IDocumentSession → PostgreSQL
-    │
-    ├── DiscountProtoServiceClient（StoreBasket 用）
-    │       └── gRPC → Discount.Grpc 服務
-    │
-    └── IPublishEndpoint（CheckoutBasket 用）
-            └── MassTransit → RabbitMQ → Ordering.API Consumer</code></pre>
-        </div>
+        <div class="diagram">
+<div class="diagram-title">Basket.API 依賴圖</div>
+<pre class="mermaid">
+flowchart TD
+    REQ["HTTP Request"] --> EP["Carter Endpoint"]
+    EP --> SND["ISender (MediatR)"]
+    SND --> VB["ValidationBehavior<br/>(FluentValidation)"]
+    VB --> LB["LoggingBehavior<br/>(效能監控)"]
+    LB --> H["Handler"]
+    H --> REPO["IBasketRepository"]
+    REPO --> CACHED["CachedBasketRepository<br/>(Scrutor Decorator)"]
+    CACHED --> DC["IDistributedCache"] --> REDIS[("Redis")]
+    CACHED --> BR["BasketRepository"] --> DS["IDocumentSession"] --> PG[("PostgreSQL")]
+    H -->|"StoreBasket 用"| GC["DiscountProtoServiceClient"] -->|"gRPC"| DG["Discount.Grpc 服務"]
+    H -->|"CheckoutBasket 用"| PE["IPublishEndpoint"] --> MT["MassTransit"] --> MQ[("RabbitMQ")] --> OC["Ordering.API Consumer"]
+</pre>
+</div>
       </div>
 
       <div>
@@ -1275,5 +1277,9 @@ app.<span class="me">UseHealthChecks</span>(<span class="st">"/health"</span>, <
   </section>
 
 </main>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose' });
+</script>
 </body>
 </html>
