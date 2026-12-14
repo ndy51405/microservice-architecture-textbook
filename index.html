@@ -352,7 +352,16 @@
                 border-top: 1px solid #e2e8f0;
                 margin-top: 2rem;
             }
-        </style>
+        
+            .arch-card pre.mermaid { background: #fff; text-align: center; font-family: inherit; color: #1a202c; }
+            .infra-note { font-size: 0.8rem; color: #a0aec0; padding: 0.6rem 1.6rem 1rem; }
+            .arch-card pre.mermaid + .infra-note { background: #1a202c; }
+            .tech-table { overflow-x: auto; }
+            .tech-table table { width: 100%; border-collapse: collapse; font-size: 0.85rem; color: #e2e8f0; }
+            .tech-table th { background: #2d3748; color: #a0aec0; text-align: left; padding: 0.6rem 1rem; white-space: nowrap; }
+            .tech-table td { padding: 0.55rem 1rem; border-top: 1px solid #2d3748; white-space: nowrap; }
+            .tech-table tr:hover td { background: #243044; }
+</style>
     </head>
     <body>
         <header>
@@ -378,59 +387,29 @@
             <div class="arch-card">
                 <div class="arch-card-title">
                     <span>eshop-microservices — 服務關係圖</span>
-                    <span class="lang-tag">ASCII</span>
+                    <span class="lang-tag">Mermaid</span>
                 </div>
-                <pre>
-<span class="dim">  瀏覽器 / Postman</span>
-       │  HTTPS
-       ▼
-┌──────────────────────┐
-│  <span class="svc-web">Shopping.Web</span>        │  Razor Pages + Refit HTTP Client
-│  <span class="dim">:6065</span>               │
-└──────────┬───────────┘
-           │  HTTP/HTTPS
-           ▼
-┌───────────────────────┐
-│  <span class="svc-gw">YARP API Gateway</span>     │  反向代理 · Rate Limiting · Path Rewrite
-│  <span class="dim">:6004 / :6064</span>        │
-└──────┬───────┬────────┘
-       │       │
-       │       │  HTTP
-       │       ▼
-       │  ┌─────────────────────────────────────────────┐
-       │  │  <span class="svc-cat">Catalog.API</span>  <span class="dim">:6000/6060</span>                    │
-       │  │  Vertical Slice · Carter · Marten           │
-       │  │         <span class="arrow">↓</span>                                   │
-       │  │  <span class="svc-db">PostgreSQL</span> <span class="dim">:5432</span>                           │
-       │  └─────────────────────────────────────────────┘
-       │
-       │  HTTP
-       ▼
-┌────────────────────────────────────────────────────┐
-│  <span class="svc-bsk">Basket.API</span>  <span class="dim">:6001/6061</span>                            │
-│  Scrutor Decorator · Cache-Aside                   │
-│    <span class="arrow">↓</span> Redis <span class="dim">:6379</span>          <span class="arrow">↓</span> <span class="proto">gRPC</span>                   │
-│  <span class="svc-db">Redis</span> Cache              <span class="svc-dis">Discount.Grpc</span> <span class="dim">:6002/6062</span> │
-│                              EF Core + SQLite      │
-│    <span class="arrow">↓</span> Publish                                       │
-│  <span class="svc-mq">RabbitMQ</span> <span class="dim">:5672</span>                                    │
-└────────────────────────────────────────────────────┘
-                      │
-                      │  Subscribe / Consume
-                      ▼
-┌────────────────────────────────────────────────────┐
-│  <span class="svc-ord">Ordering.API</span>  <span class="dim">:6003/6063</span>                          │
-│  Clean Architecture · DDD · EF Core                │
-│    <span class="arrow">↓</span>                                               │
-│  <span class="svc-db">SQL Server (MSSQL)</span> <span class="dim">:1433</span>                          │
-└────────────────────────────────────────────────────┘
-
-<span class="dim">  
-  ┌──────────────────────────────────────────────────────────┐
-  │  基礎設施（docker-compose）                                │
-  │  PostgreSQL · Redis · RabbitMQ · SQL Server              │
-  └──────────────────────────────────────────────────────────┘</span>
+                <pre class="mermaid">
+flowchart TD
+    BR["瀏覽器 / Postman"] -->|"HTTPS"| WEB["Shopping.Web :6065<br/>Razor Pages + Refit HTTP Client"]
+    WEB -->|"HTTP/HTTPS"| GW["YARP API Gateway :6004 / :6064<br/>反向代理 · Rate Limiting · Path Rewrite"]
+    GW -->|"HTTP"| CAT["Catalog.API :6000/6060<br/>Vertical Slice · Carter · Marten"]
+    CAT --> PG[("PostgreSQL :5432")]
+    GW -->|"HTTP"| BSK["Basket.API :6001/6061<br/>Scrutor Decorator · Cache-Aside"]
+    BSK --> RD[("Redis :6379")]
+    BSK -->|"gRPC"| DIS["Discount.Grpc :6002/6062<br/>EF Core + SQLite"]
+    BSK -->|"Publish"| MQ[["RabbitMQ :5672"]]
+    MQ -->|"Subscribe / Consume"| ORD["Ordering.API :6003/6063<br/>Clean Architecture · DDD · EF Core"]
+    ORD --> SQL[("SQL Server (MSSQL) :1433")]
+    GW -->|"HTTP"| ORD
+    style WEB fill:#ccfbf1,stroke:#14b8a6
+    style GW fill:#e2e8f0,stroke:#64748b
+    style CAT fill:#fef3c7,stroke:#f59e0b
+    style BSK fill:#dbeafe,stroke:#3b82f6
+    style DIS fill:#f3e8ff,stroke:#a855f7
+    style ORD fill:#e0e7ff,stroke:#6366f1
 </pre>
+                <p class="infra-note">基礎設施（docker-compose）：PostgreSQL · Redis · RabbitMQ · SQL Server</p>
             </div>
 
             <!-- ── 建議學習路徑 ── -->
@@ -659,22 +638,22 @@
             <div class="arch-card">
                 <div class="arch-card-title">
                     <span>各服務使用技術對照</span>
-                    <span class="lang-tag">TABLE</span>
+                    <span class="lang-tag">HTML</span>
                 </div>
-                <pre>
-<span class="dim">┌─────────────────────┬───────────────────┬────────────────┬──────────────────────┬─────────────────────┐
-│ 服務                 │ 路由框架           │ 資料庫          │ 特色技術              │ 訊息/通訊            │
-├─────────────────────┼───────────────────┼────────────────┼──────────────────────┼─────────────────────┤</span>
-│ <span class="svc-cat">Catalog.API</span>         │ Carter            │ <span class="svc-db">PostgreSQL</span>     │ Marten Doc Store     │ —                   │
-│ <span class="svc-bsk">Basket.API</span>          │ Carter            │ <span class="svc-db">Redis</span>          │ Scrutor Decorator    │ <span class="svc-mq">MassTransit Publish</span> │
-│ <span class="svc-dis">Discount.Grpc</span>       │ gRPC Service      │ <span class="svc-db">SQLite</span>         │ Protocol Buffers     │ <span class="proto">gRPC Server</span>         │
-│ <span class="svc-ord">Ordering.API</span>        │ Minimal API       │ <span class="svc-db">SQL Server</span>     │ Clean Arch + DDD     │ <span class="svc-mq">MassTransit Consume</span> │
-│ <span class="svc-gw">YarpGateway</span>         │ YARP              │ —              │ Rate Limiting        │ HTTP Reverse Proxy  │
-│ <span class="svc-web">Shopping.Web</span>        │ Razor Pages       │ —              │ Refit HTTP Client    │ HTTP → Gateway      │
-<span class="dim">└─────────────────────┴───────────────────┴────────────────┴──────────────────────┴─────────────────────┘</span>
-
-<span class="dim">  共用：MediatR · FluentValidation · Mapster · Docker Compose · .NET 8</span>
-</pre>
+                <div class="tech-table">
+<table>
+<thead><tr><th>服務</th><th>路由框架</th><th>資料庫</th><th>特色技術</th><th>訊息/通訊</th></tr></thead>
+<tbody>
+<tr><td><span class="svc-cat">Catalog.API</span></td><td>Carter</td><td><span class="svc-db">PostgreSQL</span></td><td>Marten Doc Store</td><td>—</td></tr>
+<tr><td><span class="svc-bsk">Basket.API</span></td><td>Carter</td><td><span class="svc-db">Redis</span></td><td>Scrutor Decorator</td><td><span class="svc-mq">MassTransit Publish</span></td></tr>
+<tr><td><span class="svc-dis">Discount.Grpc</span></td><td>gRPC Service</td><td><span class="svc-db">SQLite</span></td><td>Protocol Buffers</td><td><span class="proto">gRPC Server</span></td></tr>
+<tr><td><span class="svc-ord">Ordering.API</span></td><td>Minimal API</td><td><span class="svc-db">SQL Server</span></td><td>Clean Arch + DDD</td><td><span class="svc-mq">MassTransit Consume</span></td></tr>
+<tr><td><span class="svc-gw">YarpGateway</span></td><td>YARP</td><td>—</td><td>Rate Limiting</td><td>HTTP Reverse Proxy</td></tr>
+<tr><td><span class="svc-web">Shopping.Web</span></td><td>Razor Pages</td><td>—</td><td>Refit HTTP Client</td><td>HTTP → Gateway</td></tr>
+</tbody>
+</table>
+<p class="infra-note">共用：MediatR · FluentValidation · Mapster · Docker Compose · .NET 8</p>
+</div>
             </div>
         </main>
 
@@ -685,5 +664,9 @@
             >
             為基礎整理
         </footer>
-    </body>
+    <script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose' });
+</script>
+</body>
 </html>

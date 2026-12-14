@@ -333,7 +333,11 @@
     .badge-rest   { background: #bee3f8; color: #2c5282; }
     .badge-sqlite { background: #fefcbf; color: #744210; }
     .badge-ef     { background: #c6f6d5; color: #22543d; }
-  </style>
+  
+    .diagram { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+    .diagram-title { padding: 0.55rem 1rem; background: #edf2f7; border-bottom: 1px solid #e2e8f0; font-size: 0.8rem; color: #4a5568; }
+    .diagram pre.mermaid { padding: 1rem; margin: 0; text-align: center; overflow-x: auto; background: #fff; color: #1a202c; font-family: inherit; }
+</style>
 </head>
 <body>
 
@@ -1039,30 +1043,28 @@ app.<span class="me">Run</span>();</code></pre>
 
       <div>
         <div class="section-label">完整資料流（含 gRPC 呼叫）</div>
-        <div class="code-block">
-          <div class="code-block-title"><span>POST /basket 的執行順序</span><span class="lang-tag">text</span></div>
-          <pre><code>POST /basket（HTTP/JSON）
-    ↓ Carter Endpoint
-StoreBasketCommand
-    ↓ ValidationBehavior
-    ↓ LoggingBehavior
-StoreBasketCommandHandler
-    ↓
-    ├── foreach item in cart.Items
-    │       ↓ gRPC GetDiscountAsync（HTTP/2 + Protobuf）
-    │       Discount.Grpc DiscountService.GetDiscount()
-    │           ↓ EF Core
-    │           SQLite（discountdb）
-    │       ↑ CouponModel（Protobuf 回傳）
-    │       item.Price -= coupon.Amount
-    │
-    └── IBasketRepository.StoreBasket()
-            ↓ CachedBasketRepository
-            ├── PostgreSQL（Marten）
-            └── Redis（更新快取）
-    ↓
-HTTP 201 Created</code></pre>
-        </div>
+        <div class="diagram">
+<div class="diagram-title">POST /basket 的執行順序</div>
+<pre class="mermaid">
+flowchart TD
+    A["POST /basket (HTTP/JSON)"] --> B["Carter Endpoint"]
+    B --> C["StoreBasketCommand"]
+    C --> D["ValidationBehavior"] --> E["LoggingBehavior"]
+    E --> F["StoreBasketCommandHandler"]
+    F --> G{"foreach item in cart.Items"}
+    G --> H["gRPC GetDiscountAsync<br/>(HTTP/2 + Protobuf)"]
+    H --> I["Discount.Grpc<br/>DiscountService.GetDiscount()"]
+    I -->|"EF Core"| J[("SQLite discountdb")]
+    J --> K["CouponModel (Protobuf 回傳)"]
+    K --> L["item.Price -= coupon.Amount"]
+    L --> M["IBasketRepository.StoreBasket()"]
+    F --> M
+    M --> N["CachedBasketRepository"]
+    N --> O[("PostgreSQL (Marten)")]
+    N --> P[("Redis (更新快取)")]
+    N --> Q["HTTP 201 Created"]
+</pre>
+</div>
       </div>
 
       <div class="callout callout-warn">
@@ -1148,23 +1150,24 @@ HTTP 201 Created</code></pre>
 
       <div>
         <div class="section-label">這個服務在架構中的角色</div>
-        <div class="code-block">
-          <div class="code-block-title"><span>整體架構中 Discount 的位置</span><span class="lang-tag">text</span></div>
-          <pre><code>外部使用者
-    ↓ REST/JSON
-YarpApiGateway
-    ├── Catalog.API    （商品）
-    ├── Basket.API     （購物車）
-    │       ↓ gRPC（內部，不對外）
-    │       Discount.Grpc  ← 這個服務
-    └── Ordering.API   （訂單）
-
-Discount.Grpc 的特點：
-  - 純內部服務，不對外部使用者公開
-  - 不在 API Gateway 的路由裡
-  - 只被 Basket.API 呼叫
-  - 沒有 REST endpoint，只有 gRPC endpoint</code></pre>
-        </div>
+        <div class="diagram">
+<div class="diagram-title">整體架構中 Discount 的位置</div>
+<pre class="mermaid">
+flowchart TD
+    U["外部使用者"] -->|"REST/JSON"| GW["YarpApiGateway"]
+    GW --> CAT["Catalog.API (商品)"]
+    GW --> BSK["Basket.API (購物車)"]
+    GW --> ORD["Ordering.API (訂單)"]
+    BSK -->|"gRPC (內部，不對外)"| DIS["Discount.Grpc<br/>★ 這個服務"]
+    style DIS fill:#e9d8fd,stroke:#805ad5,stroke-width:2px
+</pre>
+</div>
+        <ul>
+          <li>純內部服務，不對外部使用者公開</li>
+          <li>不在 API Gateway 的路由裡</li>
+          <li>只被 Basket.API 呼叫</li>
+          <li>沒有 REST endpoint，只有 gRPC endpoint</li>
+        </ul>
       </div>
 
       <div>
@@ -1231,5 +1234,9 @@ app.<span class="me">MapGrpcService</span>&lt;<span class="ty">DiscountService</
   </section>
 
 </main>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose' });
+</script>
 </body>
 </html>

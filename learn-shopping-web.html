@@ -387,7 +387,11 @@
     .flow-block .fl-node { color: #86efac; }
     .flow-block .fl-route { color: #fde68a; }
     .flow-block .fl-svc { color: #f6a3f9; }
-  </style>
+  
+    .diagram { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+    .diagram-title { padding: 0.55rem 1rem; background: #edf2f7; border-bottom: 1px solid #e2e8f0; font-size: 0.8rem; color: #4a5568; }
+    .diagram pre.mermaid { padding: 1rem; margin: 0; text-align: center; overflow-x: auto; background: #fff; color: #1a202c; font-family: inherit; }
+</style>
 </head>
 <body>
 
@@ -1186,16 +1190,17 @@ builder.<span class="me">Services</span>
 
       <div>
         <div class="section-label">完整資料流</div>
-        <div class="flow-block">
-<span class="fl-head">瀏覽器</span>
-   <span class="fl-arrow">↓  HTTP 請求（:6005 HTTP / :6065 HTTPS）</span>
-<span class="fl-node">Razor Pages（Shopping.Web）</span>
-   <span class="fl-arrow">↓  Refit HTTP Client（所有請求都指向同一個 GatewayAddress）</span>
-<span class="fl-node">YarpApiGateway（:6004 HTTP / :6064 HTTPS）</span>
-   <span class="fl-arrow">↓  依路徑前綴路由（YARP Reverse Proxy）</span>
-   ├─ <span class="fl-route">/catalog-service/*</span>  <span class="fl-arrow">→</span>  <span class="fl-svc">Catalog.API（:6000）</span>
-   ├─ <span class="fl-route">/basket-service/*</span>   <span class="fl-arrow">→</span>  <span class="fl-svc">Basket.API（:6001）</span>
-   └─ <span class="fl-route">/ordering-service/*</span> <span class="fl-arrow">→</span>  <span class="fl-svc">Ordering.API（:6003）</span></div>
+        <div class="diagram">
+<div class="diagram-title">完整資料流</div>
+<pre class="mermaid">
+flowchart TD
+    B["瀏覽器"] -->|"HTTP 請求<br/>:6005 HTTP / :6065 HTTPS"| W["Razor Pages (Shopping.Web)"]
+    W -->|"Refit HTTP Client<br/>所有請求都指向同一個 GatewayAddress"| G["YarpApiGateway<br/>:6004 HTTP / :6064 HTTPS"]
+    G -->|"/catalog-service/*"| C["Catalog.API :6000"]
+    G -->|"/basket-service/*"| K["Basket.API :6001"]
+    G -->|"/ordering-service/*"| O["Ordering.API :6003"]
+</pre>
+</div>
         <br/>
         <div class="callout callout-tip">
           <span class="callout-icon">💡</span>
@@ -1276,5 +1281,9 @@ builder.<span class="me">Services</span>
   </section>
 
 </main>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose' });
+</script>
 </body>
 </html>
